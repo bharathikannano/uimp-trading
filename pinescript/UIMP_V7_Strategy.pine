@@ -1,0 +1,1015 @@
+// ============================================================================
+// UIMP V7 — Strategy Backtest Version
+// Identical signal logic to UIMP V7 Indicator, using strategy() for backtesting
+// Pine Script v6 | Non-repainting | IST Session Aware
+// Works on TradingView Free plan
+// ============================================================================
+//@version=6
+strategy("UIMP V7 — Backtest", shorttitle="UIMP V7 BT", overlay=true,
+     initial_capital=100000, default_qty_type=strategy.percent_of_equity,
+     default_qty_value=2, commission_type=strategy.commission.percent,
+     commission_value=0.03, slippage=2, pyramiding=0,
+     calc_on_every_tick=false, process_orders_on_close=false,
+     max_boxes_count=50, max_labels_count=50, max_lines_count=50)
+
+// ============================================================================
+// SECTION 1: INPUTS
+// ============================================================================
+
+// -- Strategy Settings --
+grpStrat     = "Strategy"
+startDate    = input.time(timestamp("2024-01-01"), "Backtest Start", group=grpStrat)
+endDate      = input.time(timestamp("2030-12-31"), "Backtest End", group=grpStrat)
+inDateRange  = time >= startDate and time <= endDate
+
+// -- Trendline --
+grpTL        = "Trendline"
+tlPivotLen   = input.int(14, "Pivot Length", minval=3, group=grpTL)
+tlSlopeMult  = input.float(1.0, "Slope Multiplier", step=0.1, group=grpTL)
+tlMethod     = input.string("ATR", "Slope Method", options=["ATR","Stdev","Linreg"], group=grpTL)
+tlSource     = input.source(close, "Source", group=grpTL)
+
+// -- Breakout --
+grpBO        = "Breakout"
+boConfBars   = input.int(2, "Confirmation Bars", minval=1, maxval=5, group=grpBO)
+boBodyPct    = input.float(0.15, "Body Beyond TL %", step=0.05, group=grpBO)
+
+// -- Targets --
+grpTgt       = "Targets"
+tp1Mult      = input.float(1.0, "TP1 R:R", step=0.5, group=grpTgt)
+tp2Mult      = input.float(2.0, "TP2 R:R", step=0.5, group=grpTgt)
+maxMult      = input.float(3.0, "MAX R:R", step=0.5, group=grpTgt)
+slAtrMult    = input.float(1.5, "SL ATR Mult", step=0.1, group=grpTgt)
+
+// -- Confirmation --
+grpConf      = "Confirmation"
+useRSIConf   = input.bool(true, "RSI Filter", group=grpConf)
+useMACDConf  = input.bool(true, "MACD Filter", group=grpConf)
+useEMAConf   = input.bool(true, "EMA21 Filter", group=grpConf)
+useVolConf   = input.bool(true, "Volume Filter", group=grpConf)
+useBodyConf  = input.bool(true, "Body Ratio Filter", group=grpConf)
+
+// -- HTF Filter --
+grpHTF       = "HTF Filter"
+useHTF       = input.bool(true, "Enable HTF Filter", group=grpHTF)
+htfMedTF     = input.timeframe("60", "Medium TF", group=grpHTF)
+htfHighTF    = input.timeframe("240", "High TF", group=grpHTF)
+htfStrict    = input.bool(false, "Strict Mode (both TFs must agree)", group=grpHTF)
+htfGateMode  = input.string("Hybrid", "HTF Gate for Entries", options=["Off","Soft","Strict","Hybrid"], group=grpHTF, tooltip="Off=score only, Soft=EMA cross, Strict=both TFs, Hybrid=fastest (RECOMMENDED)")
+enableMomentumOverride = input.bool(true, "Momentum Override (bypass HTF)", group=grpHTF)
+momATRMult   = input.float(1.5, "Momentum ATR Threshold", step=0.1, minval=0.5, maxval=3.0, group=grpHTF)
+
+// -- TRAMA --
+grpTRAMA     = "TRAMA"
+useTRAMA     = input.bool(true, "Enable TRAMA", group=grpTRAMA)
+tramaLen     = input.int(50, "TRAMA Length", minval=5, group=grpTRAMA)
+tramaRSIFilt = input.bool(true, "RSI Zone Filter", group=grpTRAMA)
+tramaSlopeFilt = input.bool(true, "Slope Filter", group=grpTRAMA)
+
+// -- SMC Zones --
+grpSMC       = "SMC Zones"
+enableZones  = input.bool(true, "Enable OB/FVG Zones", group=grpSMC)
+maxZonesShown = input.int(2, "Max Zones Each Side", group=grpSMC)
+minZoneScore = input.int(50, "Min Zone Score", group=grpSMC)
+zoneLookback = input.int(50, "Zone Lookback", group=grpSMC)
+smcPivotLB   = input.int(5, "SMC Pivot Lookback", group=grpSMC)
+enableAntiFakeout = input.bool(true, "Anti-Fakeout BOS", group=grpSMC)
+enableIDM    = input.bool(true, "IDM Detection", group=grpSMC)
+
+// -- Score Engine --
+grpScore     = "Score Engine"
+eliteThreshold  = input.int(85, "Elite Threshold", group=grpScore)
+strongThreshold = input.int(70, "Strong Threshold", group=grpScore)
+minSignalScore  = input.int(50, "Min Signal Score", group=grpScore)
+minConfluence   = input.int(4, "Min Confluence for Entry", minval=2, maxval=8, group=grpScore)
+
+// -- Market Regime --
+grpRegime    = "Market Regime"
+enableRegime = input.bool(true, "Enable Regime Detection", group=grpRegime)
+ciLen        = input.int(14, "Choppiness Length", group=grpRegime)
+bbRegLen     = input.int(20, "BB Length", group=grpRegime)
+
+// -- Premium/Discount --
+grpPD        = "Premium/Discount"
+enablePD     = input.bool(true, "Enable P/D Zones", group=grpPD)
+pdLookback   = input.int(50, "Lookback", group=grpPD)
+
+// -- Entry Mode --
+grpEntry     = "Entry Mode"
+entryMode    = input.string("Confirmed", "Mode", options=["Aggressive","Confirmed","Safe"], group=grpEntry)
+
+// -- Session --
+grpSess      = "Session"
+enableSession = input.bool(true, "Enable Session Filter", group=grpSess)
+autoSession  = input.bool(true, "Auto-Detect Session", group=grpSess)
+mornStart    = input.int(920, "Morning Start (HHMM)", group=grpSess)
+mornEnd      = input.int(1100, "Morning End", group=grpSess)
+aftStart     = input.int(1330, "Afternoon Start", group=grpSess)
+aftEnd       = input.int(1515, "Afternoon End", group=grpSess)
+chopStart    = input.int(1130, "Chop Start", group=grpSess)
+chopEnd      = input.int(1300, "Chop End", group=grpSess)
+filterExpiry = input.bool(true, "Block Expiry Day (Thu)", group=grpSess)
+sessionAutoClose = input.bool(true, "Auto-Close Before Session End", group=grpSess)
+closeMinsBefore  = input.int(5, "Close Minutes Before End", minval=1, maxval=30, group=grpSess)
+
+// -- Patterns --
+grpPat       = "Patterns"
+enableHS     = input.bool(true, "Head & Shoulders", group=grpPat)
+enableDTB    = input.bool(true, "Double Top/Bottom", group=grpPat)
+enableWedge  = input.bool(true, "Wedge", group=grpPat)
+enableTriangle = input.bool(true, "Triangle", group=grpPat)
+enableFlag   = input.bool(true, "Flag/Pennant", group=grpPat)
+
+// -- Risk Management --
+grpRisk      = "Risk Management"
+maxDailyLosses = input.int(3, "Max Daily Losses", minval=1, maxval=10, group=grpRisk)
+staleExitBars  = input.int(40, "Stale Exit Bars", minval=5, maxval=100, group=grpRisk)
+biasLockBars   = input.int(10, "Bias Lock Bars", minval=3, maxval=30, group=grpRisk)
+
+// ============================================================================
+// SECTION 2: BASE CALCULATIONS
+// ============================================================================
+
+atr14  = ta.atr(14)
+atr50  = ta.atr(50)
+ema9   = ta.ema(close, 9)
+ema21  = ta.ema(close, 21)
+ema200 = ta.ema(close, 200)
+rsi14  = ta.rsi(close, 14)
+[macdLine, sigLine, macdHist] = ta.macd(close, 12, 26, 9)
+
+volAvg   = ta.sma(volume, 20)
+volSpike = volume > volAvg * 1.5
+volClimax = volume > volAvg * 2.5
+
+bodySize   = math.abs(close - open)
+candleRange = high - low
+bodyRatio  = candleRange > 0 ? bodySize / candleRange : 0.0
+isBullCandle = close > open
+isBearCandle = close < open
+lowerWick  = isBullCandle ? open - low : close - low
+upperWick  = isBullCandle ? high - close : high - open
+
+[stLine, stDir] = ta.supertrend(3.0, 10)
+stBullish = stDir < 0
+stBearish = stDir > 0
+
+[diPlus, diMinus, adxVal] = ta.dmi(14, 14)
+diSpread = math.abs(diPlus - diMinus)
+strongTrend = adxVal > 25 and diSpread > 10
+
+macdAccelBull = macdHist > 0 and macdHist > macdHist[1] and macdHist[1] > macdHist[2]
+macdAccelBear = macdHist < 0 and macdHist < macdHist[1] and macdHist[1] < macdHist[2]
+
+vwapVal = ta.vwap(hlc3)
+
+// -- Session --
+istHour   = hour(time, "Asia/Kolkata")
+istMinute = minute(time, "Asia/Kolkata")
+istTime   = istHour * 100 + istMinute
+
+isMCX = str.contains(syminfo.ticker, "CRUDE") or str.contains(syminfo.ticker, "NATURALGAS") or str.contains(syminfo.ticker, "GOLD") or str.contains(syminfo.ticker, "SILVER") or str.contains(syminfo.ticker, "COPPER") or syminfo.prefix == "MCX"
+
+actualMornStart = autoSession and isMCX ? 900 : mornStart
+actualMornEnd   = autoSession and isMCX ? 1130 : mornEnd
+actualAftStart  = autoSession and isMCX ? 1400 : aftStart
+actualAftEnd    = autoSession and isMCX ? 2300 : aftEnd
+actualChopStart = autoSession and isMCX ? 1200 : chopStart
+actualChopEnd   = autoSession and isMCX ? 1345 : chopEnd
+
+inMorningSession   = istTime >= actualMornStart and istTime <= actualMornEnd
+inAfternoonSession = istTime >= actualAftStart and istTime <= actualAftEnd
+inChopZone         = istTime >= actualChopStart and istTime <= actualChopEnd
+sessionAllowed     = enableSession ? (inMorningSession or inAfternoonSession) and not inChopZone : true
+
+isExpiryDay        = filterExpiry and dayofweek(time, "Asia/Kolkata") == dayofweek.thursday
+isNewDay           = ta.change(time("D")) != 0
+
+sessionEndTime = isMCX and autoSession ? 2300 : 1515
+sessionEndMins = math.floor(sessionEndTime / 100) * 60 + (sessionEndTime % 100)
+currentMins    = istHour * 60 + istMinute
+nearSessionEnd = sessionAutoClose and (sessionEndMins - currentMins) <= closeMinsBefore and (sessionEndMins - currentMins) >= 0
+
+// -- Global scope ta calls --
+swingLow10     = ta.lowest(low, 10)
+swingHigh10    = ta.highest(high, 10)
+idmLow5        = ta.lowest(low, 5)
+idmHigh5       = ta.highest(high, 5)
+swingHighZone  = ta.highest(high, pdLookback)
+swingLowZone   = ta.lowest(low, pdLookback)
+highestCI      = ta.highest(high, ciLen)
+lowestCI       = ta.lowest(low, ciLen)
+
+atrSlope       = ta.atr(tlPivotLen)
+stdevSlope     = ta.stdev(close, tlPivotLen)
+linregVal      = ta.linreg(close, tlPivotLen, 0)
+linregPrev     = ta.linreg(close, tlPivotLen, 1)
+
+tlPivotHigh    = ta.pivothigh(high, tlPivotLen, tlPivotLen)
+tlPivotLow     = ta.pivotlow(low, tlPivotLen, tlPivotLen)
+smcPivotHigh   = ta.pivothigh(high, smcPivotLB, smcPivotLB)
+smcPivotLow    = ta.pivotlow(low, smcPivotLB, smcPivotLB)
+
+// -- RSI divergence --
+rsiPivotHigh       = ta.pivothigh(rsi14, 5, 5)
+rsiPivotLow        = ta.pivotlow(rsi14, 5, 5)
+pricePivotHighForDiv = ta.pivothigh(high, 5, 5)
+pricePivotLowForDiv  = ta.pivotlow(low, 5, 5)
+
+var float prevRsiH = na, var float currRsiH = na
+var float prevPriceH = na, var float currPriceH = na
+var float prevRsiL = na, var float currRsiL = na
+var float prevPriceL = na, var float currPriceL = na
+
+bearishDiv = not na(currPriceH) and not na(prevPriceH) and not na(currRsiH) and not na(prevRsiH) and currPriceH > prevPriceH and currRsiH < prevRsiH
+bullishDiv = not na(currPriceL) and not na(prevPriceL) and not na(currRsiL) and not na(prevRsiL) and currPriceL < prevPriceL and currRsiL > prevRsiL
+
+if not na(rsiPivotHigh)
+    prevRsiH := currRsiH
+    currRsiH := rsiPivotHigh
+if not na(pricePivotHighForDiv)
+    prevPriceH := currPriceH
+    currPriceH := pricePivotHighForDiv
+if not na(rsiPivotLow)
+    prevRsiL := currRsiL
+    currRsiL := rsiPivotLow
+if not na(pricePivotLowForDiv)
+    prevPriceL := currPriceL
+    currPriceL := pricePivotLowForDiv
+
+var int bullDivBar = 0
+var int bearDivBar = 0
+if bullishDiv
+    bullDivBar := bar_index
+if bearishDiv
+    bearDivBar := bar_index
+recentBullDiv = (bar_index - bullDivBar) <= 10 and bullDivBar > 0
+recentBearDiv = (bar_index - bearDivBar) <= 10 and bearDivBar > 0
+
+// ============================================================================
+// SECTION 3: HTF + TRAMA + REGIME
+// ============================================================================
+
+htfMedFast = request.security(syminfo.tickerid, htfMedTF, ta.ema(close, 9)[1], lookahead=barmerge.lookahead_off)
+htfMedSlow = request.security(syminfo.tickerid, htfMedTF, ta.ema(close, 21)[1], lookahead=barmerge.lookahead_off)
+htfHiFast  = request.security(syminfo.tickerid, htfHighTF, ta.ema(close, 9)[1], lookahead=barmerge.lookahead_off)
+htfHiSlow  = request.security(syminfo.tickerid, htfHighTF, ta.ema(close, 21)[1], lookahead=barmerge.lookahead_off)
+
+htfMedBull = htfMedFast > htfMedSlow
+htfMedBear = htfMedFast < htfMedSlow
+htfHiBull  = htfHiFast > htfHiSlow
+htfHiBear  = htfHiFast < htfHiSlow
+
+// FAST HTF: Price vs EMA
+htfMedClose = request.security(syminfo.tickerid, htfMedTF, close[1], lookahead=barmerge.lookahead_off)
+htfPriceBull = not na(htfMedClose) and not na(htfMedSlow) and htfMedClose > htfMedSlow
+htfPriceBear = not na(htfMedClose) and not na(htfMedSlow) and htfMedClose < htfMedSlow
+
+// HTF RSI
+htfMedRSI = request.security(syminfo.tickerid, htfMedTF, ta.rsi(close, 14)[1], lookahead=barmerge.lookahead_off)
+htfRSIBullOK = not na(htfMedRSI) and htfMedRSI > 40 and htfMedRSI < 75
+htfRSIBearOK = not na(htfMedRSI) and htfMedRSI < 60 and htfMedRSI > 25
+htfRSIBullDir = not na(htfMedRSI) and htfMedRSI > 50
+htfRSIBearDir = not na(htfMedRSI) and htfMedRSI < 50
+
+// Momentum Override
+momBearMove = (high[3] - low) >= atr14 * momATRMult
+momBullMove = (high - low[3]) >= atr14 * momATRMult
+momBearVol  = (volume + volume[1] + volume[2]) / 3.0 > volAvg * 1.3
+momBullVol  = momBearVol
+momBearCandles = (isBearCandle ? 1 : 0) + (close[1] < open[1] ? 1 : 0) + (close[2] < open[2] ? 1 : 0) >= 2
+momBullCandles = (isBullCandle ? 1 : 0) + (close[1] > open[1] ? 1 : 0) + (close[2] > open[2] ? 1 : 0) >= 2
+
+momOverrideBear = enableMomentumOverride and momBearMove and momBearVol and momBearCandles and stBearish
+momOverrideBull = enableMomentumOverride and momBullMove and momBullVol and momBullCandles and stBullish
+
+htf_up = useHTF ? (htfStrict ? htfMedBull and htfHiBull : htfMedBull or htfHiBull) : true
+htf_dn = useHTF ? (htfStrict ? htfMedBear and htfHiBear : htfMedBear or htfHiBear) : true
+htf_s  = htf_up and htf_dn ? "MIXED" : htf_up ? "BULL" : htf_dn ? "BEAR" : "MIXED"
+
+// HTF Gate — Hybrid mode
+htfGateBull = switch htfGateMode
+    "Off"    => true
+    "Soft"   => htfMedBull
+    "Strict" => htfMedBull and htfHiBull
+    "Hybrid" => htfMedBull or htfPriceBull or htfRSIBullDir
+    => true
+htfGateBear = switch htfGateMode
+    "Off"    => true
+    "Soft"   => htfMedBear
+    "Strict" => htfMedBear and htfHiBear
+    "Hybrid" => htfMedBear or htfPriceBear or htfRSIBearDir
+    => true
+
+htfGateBull := momOverrideBull ? true : htfGateBull
+htfGateBear := momOverrideBear ? true : htfGateBear
+
+// -- TRAMA --
+t3_e1 = ta.ema(tlSource, tramaLen)
+t3_e2 = ta.ema(t3_e1, tramaLen)
+t3_e3 = ta.ema(t3_e2, tramaLen)
+t3_e4 = ta.ema(t3_e3, tramaLen)
+t3_e5 = ta.ema(t3_e4, tramaLen)
+t3_e6 = ta.ema(t3_e5, tramaLen)
+vf = 0.7
+t3_c1 = -vf * vf * vf
+t3_c2 = 3 * vf * vf + 3 * vf * vf * vf
+t3_c3 = -6 * vf * vf - 3 * vf - 3 * vf * vf * vf
+t3_c4 = 1 + 3 * vf + vf * vf * vf + 3 * vf * vf
+trama = t3_c1 * t3_e6 + t3_c2 * t3_e5 + t3_c3 * t3_e4 + t3_c4 * t3_e3
+
+tramaVoteBull = (close > trama ? 1 : 0) + (close[1] > trama[1] ? 1 : 0) + (close[2] > trama[2] ? 1 : 0)
+tramaBullish = tramaVoteBull >= 2
+tramaBearish = tramaVoteBull <= 1
+tramaSlope = trama - trama[1]
+
+// -- Market Regime --
+atrCI      = ta.atr(1)
+atrCISum   = math.sum(atrCI, ciLen)
+ciRange    = highestCI - lowestCI
+choppiness = ciRange > 0 ? 100.0 * math.log10(atrCISum / ciRange) / math.log10(float(ciLen)) : 50.0
+
+bbBasis    = ta.sma(close, bbRegLen)
+bbDev      = ta.stdev(close, bbRegLen)
+bbUpper    = bbBasis + 2 * bbDev
+bbLower    = bbBasis - 2 * bbDev
+bbWidth    = bbBasis > 0 ? (bbUpper - bbLower) / bbBasis * 100 : 0.0
+bbWidthSMA = ta.sma(bbWidth, bbRegLen)
+bbExpanding   = bbWidth > bbWidthSMA * 1.1
+bbContracting = bbWidth < bbWidthSMA * 0.9
+
+isTrendDay = enableRegime and adxVal > 25 and choppiness < 38.2 and bbExpanding
+isRangeDay = enableRegime and adxVal < 20 and choppiness > 61.8
+isDeadDay  = enableRegime and adxVal < 15 and bbContracting
+
+volAdaptMult = isTrendDay ? 1.5 : isRangeDay ? 0.7 : 1.0
+
+// -- Premium/Discount --
+pdMidpoint = (swingHighZone + swingLowZone) / 2.0
+inDiscount = enablePD and close < pdMidpoint
+inPremium  = enablePD and close > pdMidpoint
+
+// ============================================================================
+// SECTION 4: TRENDLINE ENGINE
+// ============================================================================
+
+var float tlPH1 = na, var float tlPH2 = na
+var int   tlPHBar1 = na, var int tlPHBar2 = na
+var float tlPL1 = na, var float tlPL2 = na
+var int   tlPLBar1 = na, var int tlPLBar2 = na
+
+if not na(tlPivotHigh)
+    tlPH2 := tlPH1
+    tlPHBar2 := tlPHBar1
+    tlPH1 := tlPivotHigh
+    tlPHBar1 := bar_index - tlPivotLen
+
+if not na(tlPivotLow)
+    tlPL2 := tlPL1
+    tlPLBar2 := tlPLBar1
+    tlPL1 := tlPivotLow
+    tlPLBar1 := bar_index - tlPivotLen
+
+var float upperTLVal = na
+var float upperTLBase = na
+var int   upperTLBarStart = na
+if not na(tlPH1) and not na(tlPH2) and not na(tlPHBar1) and not na(tlPHBar2) and tlPHBar1 != tlPHBar2
+    float rawSlope = (tlPH1 - tlPH2) / (tlPHBar1 - tlPHBar2)
+    upperTLBase := tlPH1
+    upperTLBarStart := tlPHBar1
+    upperTLVal := upperTLBase + rawSlope * (bar_index - upperTLBarStart)
+
+var float lowerTLVal = na
+var float lowerTLBase = na
+var int   lowerTLBarStart = na
+if not na(tlPL1) and not na(tlPL2) and not na(tlPLBar1) and not na(tlPLBar2) and tlPLBar1 != tlPLBar2
+    float rawSlope = (tlPL1 - tlPL2) / (tlPLBar1 - tlPLBar2)
+    lowerTLBase := tlPL1
+    lowerTLBarStart := tlPLBar1
+    lowerTLVal := lowerTLBase + rawSlope * (bar_index - lowerTLBarStart)
+
+// ============================================================================
+// SECTION 5: BREAKOUT DETECTION
+// ============================================================================
+
+bullTLBreak = not na(upperTLVal) and close > upperTLVal and close[1] <= nz(upperTLVal[1], upperTLVal)
+bearTLBreak = not na(lowerTLVal) and close < lowerTLVal and close[1] >= nz(lowerTLVal[1], lowerTLVal)
+
+var float frozenBullLevel = na
+var float frozenBearLevel = na
+var int   bullBreakBar = 0
+var int   bearBreakBar = 0
+var bool  bullConfirmed = false
+var bool  bearConfirmed = false
+
+if bullTLBreak
+    frozenBullLevel := upperTLVal
+    bullBreakBar := bar_index
+    bullConfirmed := false
+if bearTLBreak
+    frozenBearLevel := lowerTLVal
+    bearBreakBar := bar_index
+    bearConfirmed := false
+
+bodyBeyondBull = not na(frozenBullLevel) and close > frozenBullLevel + atr14 * boBodyPct * 0.5
+bodyBeyondBear = not na(frozenBearLevel) and close < frozenBearLevel - atr14 * boBodyPct * 0.5
+
+if bullTLBreak and bodyRatio > 0.7 and volSpike
+    bullConfirmed := true
+if bearTLBreak and bodyRatio > 0.7 and volSpike
+    bearConfirmed := true
+
+if not bullConfirmed and not na(frozenBullLevel) and (bar_index - bullBreakBar) >= boConfBars and (bar_index - bullBreakBar) <= boConfBars + 5
+    if close > frozenBullLevel and bodyBeyondBull
+        bullConfirmed := true
+if not bearConfirmed and not na(frozenBearLevel) and (bar_index - bearBreakBar) >= boConfBars and (bar_index - bearBreakBar) <= boConfBars + 5
+    if close < frozenBearLevel and bodyBeyondBear
+        bearConfirmed := true
+
+// ISM TWB confirmation score
+confBullPts = 0.0
+if useRSIConf and rsi14 > 50 and rsi14 < 75
+    confBullPts += 20.0
+if useMACDConf and macdHist > 0
+    confBullPts += 20.0
+if useEMAConf and close > ema21
+    confBullPts += 20.0
+if useVolConf and volSpike
+    confBullPts += 20.0
+if useBodyConf and bodyRatio > 0.6
+    confBullPts += 20.0
+
+confBearPts = 0.0
+if useRSIConf and rsi14 < 50 and rsi14 > 25
+    confBearPts += 20.0
+if useMACDConf and macdHist < 0
+    confBearPts += 20.0
+if useEMAConf and close < ema21
+    confBearPts += 20.0
+if useVolConf and volSpike
+    confBearPts += 20.0
+if useBodyConf and bodyRatio > 0.6
+    confBearPts += 20.0
+
+atrRatio = atr14 / nz(atr50, atr14)
+extremeVol = atrRatio > 2.5
+
+entryModeThreshold = switch entryMode
+    "Aggressive" => 20.0
+    "Confirmed"  => 40.0
+    "Safe"       => 60.0
+    => 40.0
+
+use_up = bullConfirmed and sessionAllowed and not isExpiryDay and not extremeVol and confBullPts >= entryModeThreshold and htfGateBull
+use_dn = bearConfirmed and sessionAllowed and not isExpiryDay and not extremeVol and confBearPts >= entryModeThreshold and htfGateBear
+
+// Save retest level
+var float retestLevel = na
+var int   retestDir   = 0
+var int   retestBar   = 0
+
+if use_up
+    retestLevel := frozenBullLevel
+    retestDir   := 1
+    retestBar   := bar_index
+if use_dn
+    retestLevel := frozenBearLevel
+    retestDir   := -1
+    retestBar   := bar_index
+
+if use_up
+    bullConfirmed := false
+    frozenBullLevel := na
+if use_dn
+    bearConfirmed := false
+    frozenBearLevel := na
+
+barsSinceBullBreak = ta.barssince(bullConfirmed)
+barsSinceBearBreak = ta.barssince(bearConfirmed)
+
+// ============================================================================
+// SECTION 6: PATTERNS
+// ============================================================================
+
+var string pat_name = "None"
+float phArr1 = nz(tlPH1), float phArr2 = nz(tlPH2)
+float plArr1 = nz(tlPL1), float plArr2 = nz(tlPL2)
+
+dtDetected = enableDTB and not na(tlPH1) and not na(tlPH2) and math.abs(phArr1 - phArr2) < atr14 * 0.3 and close < nz(ema21)
+dbDetected = enableDTB and not na(tlPL1) and not na(tlPL2) and math.abs(plArr1 - plArr2) < atr14 * 0.3 and close > nz(ema21)
+hsDetected = enableHS and not na(tlPH1) and not na(tlPH2) and phArr1 < phArr2 and close < ema21
+ihsDetected = enableHS and not na(tlPL1) and not na(tlPL2) and plArr1 > plArr2 and close > ema21
+wedgeUp = enableWedge and not na(upperTLVal) and not na(lowerTLVal) and upperTLVal - lowerTLVal < atr14 * 3 and tramaBullish
+wedgeDn = enableWedge and not na(upperTLVal) and not na(lowerTLVal) and upperTLVal - lowerTLVal < atr14 * 3 and tramaBearish
+triDetected = enableTriangle and not na(upperTLVal) and not na(lowerTLVal) and math.abs(upperTLVal - lowerTLVal) < atr14 * 2
+flagBull = enableFlag and atrRatio < 0.7 and tramaBullish and close > ema21
+flagBear = enableFlag and atrRatio < 0.7 and tramaBearish and close < ema21
+
+patAlignsBull = dbDetected or ihsDetected or wedgeUp or flagBull
+patAlignsBear = dtDetected or hsDetected or wedgeDn or flagBear
+
+// ============================================================================
+// SECTION 7: SMC ZONES
+// ============================================================================
+
+var float lastSmcPH = na, var float lastSmcPL = na
+var float prevSmcPH = na, var float prevSmcPL = na
+var int lastBOSDir = 0, var int lastBOSBar = 0
+var int lastBullBOSBar = 0, var int lastBearBOSBar = 0
+
+if not na(smcPivotHigh)
+    prevSmcPH := lastSmcPH
+    lastSmcPH := smcPivotHigh
+if not na(smcPivotLow)
+    prevSmcPL := lastSmcPL
+    lastSmcPL := smcPivotLow
+
+bullBOS = false
+bearBOS = false
+if not na(lastSmcPH) and enableAntiFakeout
+    if close > lastSmcPH and isBullCandle and (bar_index - lastBullBOSBar) >= 5
+        bullBOS := true
+        lastBOSDir := 1
+        lastBOSBar := bar_index
+        lastBullBOSBar := bar_index
+else if not na(lastSmcPH)
+    if high > lastSmcPH and (bar_index - lastBullBOSBar) >= 5
+        bullBOS := true
+        lastBOSDir := 1
+        lastBOSBar := bar_index
+        lastBullBOSBar := bar_index
+
+if not na(lastSmcPL) and enableAntiFakeout
+    if close < lastSmcPL and isBearCandle and (bar_index - lastBearBOSBar) >= 5
+        bearBOS := true
+        lastBOSDir := -1
+        lastBOSBar := bar_index
+        lastBearBOSBar := bar_index
+else if not na(lastSmcPL)
+    if low < lastSmcPL and (bar_index - lastBearBOSBar) >= 5
+        bearBOS := true
+        lastBOSDir := -1
+        lastBOSBar := bar_index
+        lastBearBOSBar := bar_index
+
+idmBullish = enableIDM and low <= idmLow5[1] and close > open
+idmBearish = enableIDM and high >= idmHigh5[1] and close < open
+recentBOS  = (bar_index - lastBOSBar) <= 10
+
+// Zone arrays
+var array<float> zoneTop   = array.new<float>(0)
+var array<float> zoneBot   = array.new<float>(0)
+var array<int>   zoneDir   = array.new<int>(0)
+var array<int>   zoneScore = array.new<int>(0)
+var array<bool>  zoneFresh = array.new<bool>(0)
+var array<int>   zoneBar   = array.new<int>(0)
+
+zoneScoreFn(bool _bos, bool _vol, bool _fresh, bool _htf, bool _pd) =>
+    int s = 0
+    s += _bos ? 25 : 0
+    s += _vol ? 20 : 0
+    s += _fresh ? 20 : 0
+    s += _htf ? 20 : 0
+    s += _pd ? 15 : 0
+    s
+
+htfBullForZone = htf_up
+htfBearForZone = htf_dn
+
+if enableZones and bullBOS
+    float obTop = open[1] > close[1] ? open[1] : high[1]
+    float obBot = open[1] > close[1] ? close[1] : low[1]
+    int sc = zoneScoreFn(true, volSpike, true, htfBullForZone, inDiscount)
+    if sc >= minZoneScore
+        array.push(zoneTop, obTop)
+        array.push(zoneBot, obBot)
+        array.push(zoneDir, 1)
+        array.push(zoneScore, sc)
+        array.push(zoneFresh, true)
+        array.push(zoneBar, bar_index)
+
+if enableZones and bearBOS
+    float obTop = open[1] < close[1] ? close[1] : high[1]
+    float obBot = open[1] < close[1] ? open[1] : low[1]
+    int sc = zoneScoreFn(true, volSpike, true, htfBearForZone, inPremium)
+    if sc >= minZoneScore
+        array.push(zoneTop, obTop)
+        array.push(zoneBot, obBot)
+        array.push(zoneDir, -1)
+        array.push(zoneScore, sc)
+        array.push(zoneFresh, true)
+        array.push(zoneBar, bar_index)
+
+// FVG zones
+fvgBull = low > high[2] and close > open and (low - high[2]) >= atr14 * 0.3
+fvgBear = high < low[2] and close < open and (low[2] - high) >= atr14 * 0.3
+
+if enableZones and fvgBull
+    int sc = zoneScoreFn(recentBOS, volSpike, true, htfBullForZone, inDiscount)
+    if sc >= minZoneScore
+        array.push(zoneTop, low)
+        array.push(zoneBot, high[2])
+        array.push(zoneDir, 1)
+        array.push(zoneScore, sc)
+        array.push(zoneFresh, true)
+        array.push(zoneBar, bar_index)
+
+if enableZones and fvgBear
+    int sc = zoneScoreFn(recentBOS, volSpike, true, htfBearForZone, inPremium)
+    if sc >= minZoneScore
+        array.push(zoneTop, low[2])
+        array.push(zoneBot, high)
+        array.push(zoneDir, -1)
+        array.push(zoneScore, sc)
+        array.push(zoneFresh, true)
+        array.push(zoneBar, bar_index)
+
+// Zone cleanup & nearest tracking
+nearDemandZone = false
+nearSupplyZone = false
+float nearestDemandTop = na
+float nearestDemandBot = na
+float nearestSupplyTop = na
+float nearestSupplyBot = na
+float bestDemandDist = 1e18
+float bestSupplyDist = 1e18
+
+if array.size(zoneTop) > 0
+    int i = array.size(zoneTop) - 1
+    while i >= 0
+        float zt  = array.get(zoneTop, i)
+        float zb  = array.get(zoneBot, i)
+        int   zd  = array.get(zoneDir, i)
+        int   zba = array.get(zoneBar, i)
+        int   zsc = array.get(zoneScore, i)
+        bool  mitigated = (zd == 1 and close < zb) or (zd == -1 and close > zt)
+        bool  stale = bar_index - zba > 100
+
+        if mitigated or stale
+            array.remove(zoneTop, i)
+            array.remove(zoneBot, i)
+            array.remove(zoneDir, i)
+            array.remove(zoneScore, i)
+            array.remove(zoneFresh, i)
+            array.remove(zoneBar, i)
+        else
+            if zd == 1 and low <= zt and close > zb
+                array.set(zoneFresh, i, false)
+            if zd == -1 and high >= zb and close < zt
+                array.set(zoneFresh, i, false)
+
+            if zd == 1 and zt <= close and zsc >= minZoneScore
+                float dist = close - zt
+                if dist < bestDemandDist
+                    bestDemandDist   := dist
+                    nearestDemandTop := zt
+                    nearestDemandBot := zb
+
+            if zd == -1 and zb >= close and zsc >= minZoneScore
+                float dist = zb - close
+                if dist < bestSupplyDist
+                    bestSupplyDist   := dist
+                    nearestSupplyTop := zt
+                    nearestSupplyBot := zb
+        i -= 1
+
+    nearDemandZone := not na(nearestDemandTop) and (close - nearestDemandTop) < atr14 * 1.5 and close >= nz(nearestDemandBot)
+    nearSupplyZone := not na(nearestSupplyBot) and (nz(nearestSupplyBot) - close) < atr14 * 1.5 and close <= nz(nearestSupplyTop)
+
+// ============================================================================
+// SECTION 8: SCORE ENGINE
+// ============================================================================
+
+bullEngulf    = isBearCandle[1] and isBullCandle and close > open[1] and open < close[1]
+bullPinBar    = isBullCandle and lowerWick > 2 * bodySize and upperWick < bodySize * 0.5 and candleRange > atr14 * 0.5
+bullMarubozu  = isBullCandle and bodyRatio > 0.85
+bullStrong    = isBullCandle and bodyRatio > 0.6 and close > ema9
+bullCandleOK  = bullEngulf or bullPinBar or bullMarubozu or bullStrong
+
+bearEngulf    = isBullCandle[1] and isBearCandle and close < open[1] and open > close[1]
+bearShootStar = isBearCandle and upperWick > 2 * bodySize and lowerWick < bodySize * 0.5 and candleRange > atr14 * 0.5
+bearMarubozu  = isBearCandle and bodyRatio > 0.85
+bearStrongC   = isBearCandle and bodyRatio > 0.6 and close < ema9
+bearCandleOK  = bearEngulf or bearShootStar or bearMarubozu or bearStrongC
+
+float candleQualityBull = 0.0
+candleQualityBull += bullEngulf ? 3.0 : 0.0
+candleQualityBull += bullPinBar ? 2.5 : 0.0
+candleQualityBull += bullMarubozu ? 2.0 : 0.0
+candleQualityBull += bullStrong ? 1.0 : 0.0
+candleQualityBull := math.min(candleQualityBull, 3.0)
+
+float candleQualityBear = 0.0
+candleQualityBear += bearEngulf ? 3.0 : 0.0
+candleQualityBear += bearShootStar ? 2.5 : 0.0
+candleQualityBear += bearMarubozu ? 2.0 : 0.0
+candleQualityBear += bearStrongC ? 1.0 : 0.0
+candleQualityBear := math.min(candleQualityBear, 3.0)
+
+float csBull = 0.0
+csBull += confBullPts / 100.0 * 17.0
+csBull += use_up ? 13.0 : (not na(barsSinceBullBreak) and barsSinceBullBreak < 5 ? 6.5 : 0.0)
+csBull += (htf_up ? 13.0 : htfPriceBull ? 8.0 : 0.0)
+csBull += (momOverrideBull ? 10.0 : 0.0)
+csBull += (tramaBullish ? 7.0 : 0.0)
+csBull += (nearDemandZone ? 7.0 : 0.0)
+csBull += (close < vwapVal ? 5.0 : 0.0)
+csBull += (volSpike and isBullCandle ? 5.0 : 0.0)
+csBull += (candleQualityBull / 3.0 * 5.0)
+csBull += (diPlus > diMinus ? 3.0 : 0.0)
+csBull += (patAlignsBull ? 3.0 : 0.0)
+csBull += (inDiscount ? 3.0 : 0.0)
+csBull += (sessionAllowed and inMorningSession ? 3.0 : 0.0)
+csBull += (idmBullish and nearDemandZone ? 2.0 : 0.0)
+csBull += (macdAccelBull ? 4.0 : 0.0)
+csBull += (htfRSIBullOK ? 4.0 : 0.0)
+csBull += (strongTrend and diPlus > diMinus ? 3.0 : 0.0)
+csBull += (recentBullDiv ? 3.0 : 0.0)
+csBull -= (recentBearDiv ? 8.0 : 0.0)
+csBull -= (stBearish ? 5.0 : 0.0)
+csBull := math.max(csBull, 0.0)
+bullScoreNorm = math.min(math.round(csBull), 100)
+
+float csBear = 0.0
+csBear += confBearPts / 100.0 * 17.0
+csBear += use_dn ? 13.0 : (not na(barsSinceBearBreak) and barsSinceBearBreak < 5 ? 6.5 : 0.0)
+csBear += (htf_dn ? 13.0 : htfPriceBear ? 8.0 : 0.0)
+csBear += (momOverrideBear ? 10.0 : 0.0)
+csBear += (tramaBearish ? 7.0 : 0.0)
+csBear += (nearSupplyZone ? 7.0 : 0.0)
+csBear += (close > vwapVal ? 5.0 : 0.0)
+csBear += (volSpike and isBearCandle ? 5.0 : 0.0)
+csBear += (candleQualityBear / 3.0 * 5.0)
+csBear += (diMinus > diPlus ? 3.0 : 0.0)
+csBear += (patAlignsBear ? 3.0 : 0.0)
+csBear += (inPremium ? 3.0 : 0.0)
+csBear += (sessionAllowed and inMorningSession ? 3.0 : 0.0)
+csBear += (idmBearish and nearSupplyZone ? 2.0 : 0.0)
+csBear += (macdAccelBear ? 4.0 : 0.0)
+csBear += (htfRSIBearOK ? 4.0 : 0.0)
+csBear += (strongTrend and diMinus > diPlus ? 3.0 : 0.0)
+csBear += (recentBearDiv ? 3.0 : 0.0)
+csBear -= (recentBullDiv ? 8.0 : 0.0)
+csBear -= (stBullish ? 5.0 : 0.0)
+csBear := math.max(csBear, 0.0)
+bearScoreNorm = math.min(math.round(csBear), 100)
+
+// Confluence counter
+int bullConfluence = 0
+bullConfluence += htfGateBull ? 1 : 0
+bullConfluence += tramaBullish ? 1 : 0
+bullConfluence += close < vwapVal ? 1 : 0
+bullConfluence += nearDemandZone ? 1 : 0
+bullConfluence += patAlignsBull ? 1 : 0
+bullConfluence += stBullish ? 1 : 0
+bullConfluence += diPlus > diMinus ? 1 : 0
+bullConfluence += recentBullDiv ? 1 : 0
+bullConfluence += macdAccelBull ? 1 : 0
+bullConfluence += inDiscount ? 1 : 0
+bullConfluence += momOverrideBull ? 2 : 0
+
+int bearConfluence = 0
+bearConfluence += htfGateBear ? 1 : 0
+bearConfluence += tramaBearish ? 1 : 0
+bearConfluence += close > vwapVal ? 1 : 0
+bearConfluence += nearSupplyZone ? 1 : 0
+bearConfluence += patAlignsBear ? 1 : 0
+bearConfluence += stBearish ? 1 : 0
+bearConfluence += diMinus > diPlus ? 1 : 0
+bearConfluence += recentBearDiv ? 1 : 0
+bearConfluence += macdAccelBear ? 1 : 0
+bearConfluence += inPremium ? 1 : 0
+bearConfluence += momOverrideBear ? 2 : 0
+
+// ============================================================================
+// SECTION 9: ENTRY SIGNALS
+// ============================================================================
+
+overextBull   = close > ema21 + 2 * atr14
+overextBear   = close < ema21 - 2 * atr14
+bullExhaustion = volClimax and upperWick > 2 * bodySize and overextBull
+bearExhaustion = volClimax and lowerWick > 2 * bodySize and overextBear
+
+antiMomBear = momOverrideBear or (stBearish and macdAccelBear and diMinus > diPlus)
+antiMomBull = momOverrideBull or (stBullish and macdAccelBull and diPlus > diMinus)
+
+int zoneMinConf = momOverrideBull or momOverrideBear ? math.max(minConfluence - 1, 2) : minConfluence
+int zoneMinScore = momOverrideBull or momOverrideBear ? 40 : 50
+zoneBuySignal  = enableZones and nearDemandZone and bullCandleOK and sessionAllowed and not isExpiryDay and not isDeadDay and bullScoreNorm >= zoneMinScore and htfGateBull and bullConfluence >= zoneMinConf and not antiMomBear
+zoneSellSignal = enableZones and nearSupplyZone and bearCandleOK and sessionAllowed and not isExpiryDay and not isDeadDay and bearScoreNorm >= zoneMinScore and htfGateBear and bearConfluence >= zoneMinConf and not antiMomBull
+
+if not na(retestBar) and (bar_index - retestBar) > 20
+    retestLevel := na
+    retestDir   := 0
+
+ret_up = retestDir == 1 and not na(retestLevel) and low <= retestLevel + atr14 * 0.3 and close > retestLevel and isBullCandle and htfGateBull
+ret_dn = retestDir == -1 and not na(retestLevel) and high >= retestLevel - atr14 * 0.3 and close < retestLevel and isBearCandle and htfGateBear
+
+if ret_up
+    retestLevel := na
+    retestDir   := 0
+if ret_dn
+    retestLevel := na
+    retestDir   := 0
+
+// Momentum entries
+momCandleBull = isBullCandle and bodyRatio > 0.4
+momCandleBear = isBearCandle and bodyRatio > 0.4
+
+momBuyEntry  = momOverrideBull and bullCandleOK and sessionAllowed and not isExpiryDay and not isDeadDay and bullScoreNorm >= 45 and bullConfluence >= minConfluence and not bullExhaustion and not antiMomBear
+momSellEntry = momOverrideBear and bearCandleOK and sessionAllowed and not isExpiryDay and not isDeadDay and bearScoreNorm >= 45 and bearConfluence >= minConfluence and not bearExhaustion and not antiMomBull
+
+momBuyEntry  := momBuyEntry ? momBuyEntry : (momOverrideBull and momCandleBull and momBullMove and (high - low[3]) >= atr14 * 2.0 and sessionAllowed and not isExpiryDay and bullConfluence >= minConfluence and not bullExhaustion)
+momSellEntry := momSellEntry ? momSellEntry : (momOverrideBear and momCandleBear and momBearMove and (high[3] - low) >= atr14 * 2.0 and sessionAllowed and not isExpiryDay and bearConfluence >= minConfluence and not bearExhaustion)
+
+anyBuyEntry  = use_up or zoneBuySignal or ret_up or momBuyEntry
+anySellEntry = use_dn or zoneSellSignal or ret_dn or momSellEntry
+
+// ============================================================================
+// SECTION 10: STRATEGY EXECUTION (replaces manual trade state machine)
+// ============================================================================
+
+// MCX auto profile for ATR multiplier
+var float profileATRMult = 1.0
+if barstate.isfirst
+    if str.contains(syminfo.ticker, "BANKNIFTY")
+        profileATRMult := 1.3
+    else if str.contains(syminfo.ticker, "FINNIFTY")
+        profileATRMult := 1.1
+    else if str.contains(syminfo.ticker, "NIFTY")
+        profileATRMult := 1.0
+    else if str.contains(syminfo.ticker, "CRUDE")
+        profileATRMult := 1.5
+    else if str.contains(syminfo.ticker, "GOLD")
+        profileATRMult := 0.9
+    else if str.contains(syminfo.ticker, "SILVER")
+        profileATRMult := 1.2
+    else if str.contains(syminfo.ticker, "NATURALGAS")
+        profileATRMult := 1.8
+    else if str.contains(syminfo.ticker, "COPPER")
+        profileATRMult := 1.1
+    else
+        profileATRMult := 1.0
+
+// Risk calcs
+float minSLDist = atr14 * 1.0
+
+// Daily loss tracking
+var int sessLosses = 0
+if isNewDay
+    sessLosses := 0
+dailyLossPaused = sessLosses >= maxDailyLosses
+
+// Bias lock
+var int lastEntryDir = 0
+var int lastEntryBar = 0
+biasLockActive = lastEntryBar > 0 and (bar_index - lastEntryBar) <= biasLockBars
+biasBlockBull = biasLockActive and lastEntryDir == -1 and bullScoreNorm < 70
+biasBlockBear = biasLockActive and lastEntryDir == 1 and bearScoreNorm < 70
+
+// Track trade bar for stale exit
+var int tradeBar = 0
+var bool tp1Hit = false
+
+// ---- LONG ENTRIES ----
+if inDateRange and strategy.position_size == 0 and not dailyLossPaused
+
+    if (use_up or ret_up) and not biasBlockBull and bullConfluence >= (minConfluence - 1)
+        float rawSL = na
+        if ret_up and not na(retestLevel)
+            rawSL := retestLevel - atr14 * 0.3
+        else if isTrendDay
+            rawSL := swingLow10
+        else
+            rawSL := close - atr14 * slAtrMult * profileATRMult
+        if math.abs(close - rawSL) < minSLDist
+            rawSL := close - minSLDist
+        float risk = math.abs(close - rawSL)
+        float tp1  = close + risk * tp1Mult * volAdaptMult
+        float tp2  = close + risk * tp2Mult * volAdaptMult
+        float tpMax = close + risk * maxMult * volAdaptMult
+        strategy.entry("Long", strategy.long, comment=ret_up ? "RETEST" : "TL BREAK")
+        strategy.exit("Long TP/SL", "Long", stop=rawSL, limit=tpMax)
+        tradeBar := bar_index
+        tp1Hit := false
+        lastEntryDir := 1
+        lastEntryBar := bar_index
+
+    else if zoneBuySignal and bullScoreNorm >= minSignalScore and not biasBlockBull
+        float rawSL = not na(nearestDemandBot) ? nearestDemandBot - atr14 * 0.2 : close - atr14 * slAtrMult * profileATRMult
+        if math.abs(close - rawSL) < minSLDist
+            rawSL := close - minSLDist
+        float risk = math.abs(close - rawSL)
+        float tpMax = close + risk * maxMult * volAdaptMult
+        strategy.entry("Long", strategy.long, comment="ZONE PULL")
+        strategy.exit("Long TP/SL", "Long", stop=rawSL, limit=tpMax)
+        tradeBar := bar_index
+        tp1Hit := false
+        lastEntryDir := 1
+        lastEntryBar := bar_index
+
+    else if momBuyEntry and not biasBlockBull
+        float rawSL = math.max(swingLow10, close - atr14 * slAtrMult * profileATRMult)
+        if math.abs(close - rawSL) < minSLDist
+            rawSL := close - minSLDist
+        float risk = math.abs(close - rawSL)
+        float tpMax = close + risk * maxMult * 1.5
+        strategy.entry("Long", strategy.long, comment="MOM ENTRY")
+        strategy.exit("Long TP/SL", "Long", stop=rawSL, limit=tpMax)
+        tradeBar := bar_index
+        tp1Hit := false
+        lastEntryDir := 1
+        lastEntryBar := bar_index
+
+// ---- SHORT ENTRIES ----
+if inDateRange and strategy.position_size == 0 and not dailyLossPaused
+
+    if (use_dn or ret_dn) and not biasBlockBear and bearConfluence >= (minConfluence - 1)
+        float rawSL = na
+        if ret_dn and not na(retestLevel)
+            rawSL := retestLevel + atr14 * 0.3
+        else if isTrendDay
+            rawSL := swingHigh10
+        else
+            rawSL := close + atr14 * slAtrMult * profileATRMult
+        if math.abs(rawSL - close) < minSLDist
+            rawSL := close + minSLDist
+        float risk = math.abs(rawSL - close)
+        float tpMax = close - risk * maxMult * volAdaptMult
+        strategy.entry("Short", strategy.short, comment=ret_dn ? "RETEST" : "TL BREAK")
+        strategy.exit("Short TP/SL", "Short", stop=rawSL, limit=tpMax)
+        tradeBar := bar_index
+        tp1Hit := false
+        lastEntryDir := -1
+        lastEntryBar := bar_index
+
+    else if zoneSellSignal and bearScoreNorm >= minSignalScore and not biasBlockBear
+        float rawSL = not na(nearestSupplyTop) ? nearestSupplyTop + atr14 * 0.2 : close + atr14 * slAtrMult * profileATRMult
+        if math.abs(rawSL - close) < minSLDist
+            rawSL := close + minSLDist
+        float risk = math.abs(rawSL - close)
+        float tpMax = close - risk * maxMult * volAdaptMult
+        strategy.entry("Short", strategy.short, comment="ZONE PULL")
+        strategy.exit("Short TP/SL", "Short", stop=rawSL, limit=tpMax)
+        tradeBar := bar_index
+        tp1Hit := false
+        lastEntryDir := -1
+        lastEntryBar := bar_index
+
+    else if momSellEntry and not biasBlockBear
+        float rawSL = math.min(swingHigh10, close + atr14 * slAtrMult * profileATRMult)
+        if math.abs(rawSL - close) < minSLDist
+            rawSL := close + minSLDist
+        float risk = math.abs(rawSL - close)
+        float tpMax = close - risk * maxMult * 1.5
+        strategy.entry("Short", strategy.short, comment="MOM ENTRY")
+        strategy.exit("Short TP/SL", "Short", stop=rawSL, limit=tpMax)
+        tradeBar := bar_index
+        tp1Hit := false
+        lastEntryDir := -1
+        lastEntryBar := bar_index
+
+// ---- CONDITIONAL EXITS ----
+
+// Session auto-close
+if nearSessionEnd and strategy.position_size != 0
+    strategy.close_all(comment="SESSION CLOSE")
+
+// Stale exit
+if strategy.position_size != 0 and (bar_index - tradeBar) > staleExitBars
+    strategy.close_all(comment="STALE EXIT")
+
+// Exhaustion exit
+if strategy.position_size > 0 and bullExhaustion
+    strategy.close("Long", comment="EXHAUSTION")
+if strategy.position_size < 0 and bearExhaustion
+    strategy.close("Short", comment="EXHAUSTION")
+
+// Track losses for daily limit
+var int prevClosedTrades = 0
+if strategy.closedtrades > prevClosedTrades
+    float lastPnl = strategy.closedtrades.profit(strategy.closedtrades - 1)
+    if lastPnl < 0
+        sessLosses += 1
+    prevClosedTrades := strategy.closedtrades
+
+// ============================================================================
+// SECTION 11: VISUAL OUTPUT (minimal for strategy)
+// ============================================================================
+
+// Signal arrows
+plotshape(anyBuyEntry and strategy.position_size == 0, title="BUY", location=location.belowbar, color=color.green, style=shape.triangleup, size=size.small)
+plotshape(anySellEntry and strategy.position_size == 0, title="SELL", location=location.abovebar, color=color.red, style=shape.triangledown, size=size.small)
+
+// Score on chart
+plot(bullScoreNorm, "Bull Score", color=color.new(color.green, 80), display=display.data_window)
+plot(bearScoreNorm, "Bear Score", color=color.new(color.red, 80), display=display.data_window)
+plot(bullConfluence, "Bull Confluence", color=color.new(color.green, 80), display=display.data_window)
+plot(bearConfluence, "Bear Confluence", color=color.new(color.red, 80), display=display.data_window)
+
+// Background for regime
+bgcolor(isTrendDay ? color.new(color.blue, 95) : isDeadDay ? color.new(color.gray, 95) : na, title="Regime BG")
+
+// ============================================================================
+// END OF UIMP V7 — Strategy Backtest
+// ============================================================================

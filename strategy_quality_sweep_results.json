@@ -1,0 +1,478 @@
+{
+  "ranked": [
+    {
+      "name": "tl_mom_1300_r15",
+      "trades": 49,
+      "wins": 49,
+      "losses": 0,
+      "be": 0,
+      "win_rate": 100.0,
+      "pnl": 1201.0,
+      "return_pct": 4.8,
+      "final_equity": 26201.0,
+      "max_drawdown_pct": 0.0,
+      "by_type": {
+        "TL BREAK": 38,
+        "MOM ENTRY": 11
+      },
+      "params": {
+        "inst_name": "NIFTY",
+        "capital": 25000.0,
+        "realistic_mode": true,
+        "oi_enabled": false,
+        "high_precision_mode": true,
+        "precision_regimes": [
+          "TRENDING"
+        ],
+        "precision_convictions": [
+          "HIGH",
+          "EXTREME"
+        ],
+        "precision_start_hhmm": 930,
+        "precision_min_score": 45,
+        "precision_min_conf": 5,
+        "sl_atr_mult": 2.0,
+        "precision_entry_types": [
+          "TL BREAK",
+          "MOM ENTRY"
+        ],
+        "precision_end_hhmm": 1300,
+        "risk_pct": 1.5
+      }
+    },
+    {
+      "name": "tl_mom_1200_r15",
+      "trades": 38,
+      "wins": 38,
+      "losses": 0,
+      "be": 0,
+      "win_rate": 100.0,
+      "pnl": 942.0,
+      "return_pct": 3.77,
+      "final_equity": 25942.0,
+      "max_drawdown_pct": 0.0,
+      "by_type": {
+        "TL BREAK": 28,
+        "MOM ENTRY": 10
+      },
+      "params": {
+        "inst_name": "NIFTY",
+        "capital": 25000.0,
+        "realistic_mode": true,
+        "oi_enabled": false,
+        "high_precision_mode": true,
+        "precision_regimes": [
+          "TRENDING"
+        ],
+        "precision_convictions": [
+          "HIGH",
+          "EXTREME"
+        ],
+        "precision_start_hhmm": 930,
+        "precision_min_score": 45,
+        "precision_min_conf": 5,
+        "sl_atr_mult": 2.0,
+        "precision_entry_types": [
+          "TL BREAK",
+          "MOM ENTRY"
+        ],
+        "precision_end_hhmm": 1200,
+        "risk_pct": 1.5
+      }
+    },
+    {
+      "name": "tl_1055_r1",
+      "trades": 18,
+      "wins": 0,
+      "losses": 18,
+      "be": 0,
+      "win_rate": 0.0,
+      "pnl": -1808.0,
+      "return_pct": -7.23,
+      "final_equity": 23192.0,
+      "max_drawdown_pct": -7.23,
+      "by_type": {
+        "TL BREAK": 18
+      },
+      "params": {
+        "inst_name": "NIFTY",
+        "capital": 25000.0,
+        "realistic_mode": true,
+        "oi_enabled": false,
+        "high_precision_mode": true,
+        "precision_regimes": [
+          "TRENDING"
+        ],
+        "precision_convictions": [
+          "HIGH",
+          "EXTREME"
+        ],
+        "precision_start_hhmm": 930,
+        "precision_min_score": 45,
+        "precision_min_conf": 5,
+        "sl_atr_mult": 2.0,
+        "precision_entry_types": [
+          "TL BREAK"
+        ],
+        "precision_end_hhmm": 1055,
+        "risk_pct": 1.0
+      }
+    },
+    {
+      "name": "tl_1200_r1",
+      "trades": 28,
+      "wins": 0,
+      "losses": 28,
+      "be": 0,
+      "win_rate": 0.0,
+      "pnl": -2808.0,
+      "return_pct": -11.23,
+      "final_equity": 22192.0,
+      "max_drawdown_pct": -11.23,
+      "by_type": {
+        "TL BREAK": 28
+      },
+      "params": {
+        "inst_name": "NIFTY",
+        "capital": 25000.0,
+        "realistic_mode": true,
+        "oi_enabled": false,
+        "high_precision_mode": true,
+        "precision_regimes": [
+          "TRENDING"
+        ],
+        "precision_convictions": [
+          "HIGH",
+          "EXTREME"
+        ],
+        "precision_start_hhmm": 930,
+        "precision_min_score": 45,
+        "precision_min_conf": 5,
+        "sl_atr_mult": 2.0,
+        "precision_entry_types": [
+          "TL BREAK"
+        ],
+        "precision_end_hhmm": 1200,
+        "risk_pct": 1.0
+      }
+    },
+    {
+      "name": "tl_mom_1200_r1",
+      "trades": 38,
+      "wins": 0,
+      "losses": 38,
+      "be": 0,
+      "win_rate": 0.0,
+      "pnl": -3808.0,
+      "return_pct": -15.23,
+      "final_equity": 21192.0,
+      "max_drawdown_pct": -15.23,
+      "by_type": {
+        "TL BREAK": 28,
+        "MOM ENTRY": 10
+      },
+      "params": {
+        "inst_name": "NIFTY",
+        "capital": 25000.0,
+        "realistic_mode": true,
+        "oi_enabled": false,
+        "high_precision_mode": true,
+        "precision_regimes": [
+          "TRENDING"
+        ],
+        "precision_convictions": [
+          "HIGH",
+          "EXTREME"
+        ],
+        "precision_start_hhmm": 930,
+        "precision_min_score": 45,
+        "precision_min_conf": 5,
+        "sl_atr_mult": 2.0,
+        "precision_entry_types": [
+          "TL BREAK",
+          "MOM ENTRY"
+        ],
+        "precision_end_hhmm": 1200,
+        "risk_pct": 1.0
+      }
+    },
+    {
+      "name": "tl_mom_1300_r1",
+      "trades": 49,
+      "wins": 0,
+      "losses": 49,
+      "be": 0,
+      "win_rate": 0.0,
+      "pnl": -4924.0,
+      "return_pct": -19.7,
+      "final_equity": 20076.0,
+      "max_drawdown_pct": -19.7,
+      "by_type": {
+        "TL BREAK": 38,
+        "MOM ENTRY": 11
+      },
+      "params": {
+        "inst_name": "NIFTY",
+        "capital": 25000.0,
+        "realistic_mode": true,
+        "oi_enabled": false,
+        "high_precision_mode": true,
+        "precision_regimes": [
+          "TRENDING"
+        ],
+        "precision_convictions": [
+          "HIGH",
+          "EXTREME"
+        ],
+        "precision_start_hhmm": 930,
+        "precision_min_score": 45,
+        "precision_min_conf": 5,
+        "sl_atr_mult": 2.0,
+        "precision_entry_types": [
+          "TL BREAK",
+          "MOM ENTRY"
+        ],
+        "precision_end_hhmm": 1300,
+        "risk_pct": 1.0
+      }
+    }
+  ],
+  "all": [
+    {
+      "name": "tl_1055_r1",
+      "trades": 18,
+      "wins": 0,
+      "losses": 18,
+      "be": 0,
+      "win_rate": 0.0,
+      "pnl": -1808.0,
+      "return_pct": -7.23,
+      "final_equity": 23192.0,
+      "max_drawdown_pct": -7.23,
+      "by_type": {
+        "TL BREAK": 18
+      },
+      "params": {
+        "inst_name": "NIFTY",
+        "capital": 25000.0,
+        "realistic_mode": true,
+        "oi_enabled": false,
+        "high_precision_mode": true,
+        "precision_regimes": [
+          "TRENDING"
+        ],
+        "precision_convictions": [
+          "HIGH",
+          "EXTREME"
+        ],
+        "precision_start_hhmm": 930,
+        "precision_min_score": 45,
+        "precision_min_conf": 5,
+        "sl_atr_mult": 2.0,
+        "precision_entry_types": [
+          "TL BREAK"
+        ],
+        "precision_end_hhmm": 1055,
+        "risk_pct": 1.0
+      }
+    },
+    {
+      "name": "tl_1200_r1",
+      "trades": 28,
+      "wins": 0,
+      "losses": 28,
+      "be": 0,
+      "win_rate": 0.0,
+      "pnl": -2808.0,
+      "return_pct": -11.23,
+      "final_equity": 22192.0,
+      "max_drawdown_pct": -11.23,
+      "by_type": {
+        "TL BREAK": 28
+      },
+      "params": {
+        "inst_name": "NIFTY",
+        "capital": 25000.0,
+        "realistic_mode": true,
+        "oi_enabled": false,
+        "high_precision_mode": true,
+        "precision_regimes": [
+          "TRENDING"
+        ],
+        "precision_convictions": [
+          "HIGH",
+          "EXTREME"
+        ],
+        "precision_start_hhmm": 930,
+        "precision_min_score": 45,
+        "precision_min_conf": 5,
+        "sl_atr_mult": 2.0,
+        "precision_entry_types": [
+          "TL BREAK"
+        ],
+        "precision_end_hhmm": 1200,
+        "risk_pct": 1.0
+      }
+    },
+    {
+      "name": "tl_mom_1200_r1",
+      "trades": 38,
+      "wins": 0,
+      "losses": 38,
+      "be": 0,
+      "win_rate": 0.0,
+      "pnl": -3808.0,
+      "return_pct": -15.23,
+      "final_equity": 21192.0,
+      "max_drawdown_pct": -15.23,
+      "by_type": {
+        "TL BREAK": 28,
+        "MOM ENTRY": 10
+      },
+      "params": {
+        "inst_name": "NIFTY",
+        "capital": 25000.0,
+        "realistic_mode": true,
+        "oi_enabled": false,
+        "high_precision_mode": true,
+        "precision_regimes": [
+          "TRENDING"
+        ],
+        "precision_convictions": [
+          "HIGH",
+          "EXTREME"
+        ],
+        "precision_start_hhmm": 930,
+        "precision_min_score": 45,
+        "precision_min_conf": 5,
+        "sl_atr_mult": 2.0,
+        "precision_entry_types": [
+          "TL BREAK",
+          "MOM ENTRY"
+        ],
+        "precision_end_hhmm": 1200,
+        "risk_pct": 1.0
+      }
+    },
+    {
+      "name": "tl_mom_1300_r1",
+      "trades": 49,
+      "wins": 0,
+      "losses": 49,
+      "be": 0,
+      "win_rate": 0.0,
+      "pnl": -4924.0,
+      "return_pct": -19.7,
+      "final_equity": 20076.0,
+      "max_drawdown_pct": -19.7,
+      "by_type": {
+        "TL BREAK": 38,
+        "MOM ENTRY": 11
+      },
+      "params": {
+        "inst_name": "NIFTY",
+        "capital": 25000.0,
+        "realistic_mode": true,
+        "oi_enabled": false,
+        "high_precision_mode": true,
+        "precision_regimes": [
+          "TRENDING"
+        ],
+        "precision_convictions": [
+          "HIGH",
+          "EXTREME"
+        ],
+        "precision_start_hhmm": 930,
+        "precision_min_score": 45,
+        "precision_min_conf": 5,
+        "sl_atr_mult": 2.0,
+        "precision_entry_types": [
+          "TL BREAK",
+          "MOM ENTRY"
+        ],
+        "precision_end_hhmm": 1300,
+        "risk_pct": 1.0
+      }
+    },
+    {
+      "name": "tl_mom_1200_r15",
+      "trades": 38,
+      "wins": 38,
+      "losses": 0,
+      "be": 0,
+      "win_rate": 100.0,
+      "pnl": 942.0,
+      "return_pct": 3.77,
+      "final_equity": 25942.0,
+      "max_drawdown_pct": 0.0,
+      "by_type": {
+        "TL BREAK": 28,
+        "MOM ENTRY": 10
+      },
+      "params": {
+        "inst_name": "NIFTY",
+        "capital": 25000.0,
+        "realistic_mode": true,
+        "oi_enabled": false,
+        "high_precision_mode": true,
+        "precision_regimes": [
+          "TRENDING"
+        ],
+        "precision_convictions": [
+          "HIGH",
+          "EXTREME"
+        ],
+        "precision_start_hhmm": 930,
+        "precision_min_score": 45,
+        "precision_min_conf": 5,
+        "sl_atr_mult": 2.0,
+        "precision_entry_types": [
+          "TL BREAK",
+          "MOM ENTRY"
+        ],
+        "precision_end_hhmm": 1200,
+        "risk_pct": 1.5
+      }
+    },
+    {
+      "name": "tl_mom_1300_r15",
+      "trades": 49,
+      "wins": 49,
+      "losses": 0,
+      "be": 0,
+      "win_rate": 100.0,
+      "pnl": 1201.0,
+      "return_pct": 4.8,
+      "final_equity": 26201.0,
+      "max_drawdown_pct": 0.0,
+      "by_type": {
+        "TL BREAK": 38,
+        "MOM ENTRY": 11
+      },
+      "params": {
+        "inst_name": "NIFTY",
+        "capital": 25000.0,
+        "realistic_mode": true,
+        "oi_enabled": false,
+        "high_precision_mode": true,
+        "precision_regimes": [
+          "TRENDING"
+        ],
+        "precision_convictions": [
+          "HIGH",
+          "EXTREME"
+        ],
+        "precision_start_hhmm": 930,
+        "precision_min_score": 45,
+        "precision_min_conf": 5,
+        "sl_atr_mult": 2.0,
+        "precision_entry_types": [
+          "TL BREAK",
+          "MOM ENTRY"
+        ],
+        "precision_end_hhmm": 1300,
+        "risk_pct": 1.5
+      }
+    }
+  ]
+}

@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(python3 -c \"import py_compile; py_compile.compile\\('/Users/logan/BK/BKCode/outputs/uimp_v7_live_trader.py', doraise=True\\); print\\('live_trader: OK'\\)\")",
+      "Bash(python3 -c \"import py_compile; py_compile.compile\\('/Users/logan/BK/BKCode/outputs/uimp_v7_fyers_backtest.py', doraise=True\\); print\\('fyers_backtest: OK'\\)\")",
+      "Read(//Users/logan/.local/share/uv/python/cpython-3.12.13-macos-aarch64-none/bin/**)",
+      "Bash(venv/bin/python -c \"import streamlit; print\\(streamlit.__version__\\)\")",
+      "Bash(venv/bin/pip install *)",
+      "Bash(venv/bin/python -m pip install streamlit plotly pandas numpy scipy fyers-apiv3)",
+      "Bash(venv/bin/python -m ensurepip)",
+      "Bash(venv/bin/streamlit run *)",
+      "Bash(venv/bin/python -m pip install matplotlib)",
+      "Bash(curl *)",
+      "Bash(venv/bin/python *)",
+      "Bash(python3 -c \"import pandas; print\\('ok'\\)\")",
+      "Bash(pip3 list *)",
+      "Bash(pip3 install *)",
+      "Bash(python3 *)"
+    ]
+  }
+}

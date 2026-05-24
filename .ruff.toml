@@ -1,0 +1,33 @@
+# Ruff — lint + format (replaces flake8 + black + isort + pyupgrade).
+# Start permissive so existing code passes; tighten over time.
+target-version = "py310"
+line-length = 100
+extend-exclude = [
+    "legacy",
+    "venv",
+    "__pycache__",
+    ".claude",
+    "indian-options-trader",
+    "graphify-out",
+]
+
+[lint]
+# Conservative starting set — enable Bugbear, pyupgrade, isort, simplify.
+select = ["E", "F", "W", "I", "B", "UP", "SIM"]
+# Tolerate the heavy-HTML-string-injection style for now.
+ignore = [
+    "E501",   # line too long — many f-strings exceed 100 chars
+    "E731",   # lambda assigned to a variable
+    "B008",   # function call in default arg (Streamlit pattern)
+    "SIM108", # forced ternary
+    "SIM117", # combined `with` statements
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["B", "SIM"]
+"uimp_v7_unified.py" = ["E402"]  # st.set_page_config must come early
+
+[format]
+quote-style = "preserve"
+indent-style = "space"
+line-ending = "lf"

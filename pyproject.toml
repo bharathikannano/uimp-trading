@@ -1,0 +1,103 @@
+[project]
+name = "uimp"
+version = "0.9.6"
+description = "Unified Indian Markets trading Platform — backtest, paper, and live trading on Fyers"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "Proprietary" }
+authors = [{ name = "UIMP" }]
+
+# Core runtime dependencies. Pin major versions only — keeps reproducibility
+# without locking against patch-level security fixes.
+dependencies = [
+    "streamlit>=1.32",
+    "pandas>=2.0",
+    "numpy>=1.24",
+    "plotly>=5.18",
+    "matplotlib>=3.8",
+    "scipy>=1.11",
+    "requests>=2.31",
+    "fyers-apiv3>=3.1",
+    "schedule>=1.2",
+]
+
+[project.scripts]
+uimp-backtest = "uimp.engine.backtest:main"
+uimp-live = "uimp.engine.live_trader:main"
+uimp-optimize = "uimp.scripts.optimize:main"
+uimp-architecture-audit = "uimp.scripts.architecture_audit:main"
+
+[tool.setuptools]
+include-package-data = true
+
+[tool.setuptools.packages.find]
+where = ["src", "."]
+include = ["uimp*", "uimp_core*"]
+
+[project.optional-dependencies]
+# Performance accelerators — install with: pip install -e ".[perf]"
+# Application detects each at import time and falls back gracefully.
+perf = [
+    "numba>=0.58",              # JIT for SuperTrend / EMA hot loops (~50× speedup)
+    "pyarrow>=14",              # Parquet I/O + zero-copy numpy interop
+    "streamlit-autorefresh>=1", # 10s monitor refresh without st.rerun() flicker
+    "structlog>=24",            # Machine-readable JSONL structured logging
+    "polars>=0.20",             # 8-15× faster backtest indicator computation
+]
+
+
+# Dev / quality tooling — install with: pip install -e ".[dev]"
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.23",
+    "hypothesis>=6.92",
+    "coverage[toml]>=7.4",
+    "mypy>=1.8",
+    "ruff>=0.3",
+]
+
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+# ─── pytest ──────────────────────────────────────────────────────────────────
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+python_files = ["test_*.py"]
+addopts = "-ra -q --strict-markers"
+markers = [
+    "slow: marks tests as slow (deselect with '-m \"not slow\"')",
+    "integration: requires Fyers credentials / live network",
+]
+filterwarnings = [
+    "ignore:Importing from 'uimp_v7_:DeprecationWarning",
+    "ignore:Importing from 'uimp_v9_:DeprecationWarning",
+]
+
+# ─── coverage ────────────────────────────────────────────────────────────────
+[tool.coverage.run]
+branch = true
+source = ["uimp"]
+omit = ["legacy/*", "venv/*", "tests/*"]
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "raise NotImplementedError",
+    "if __name__ == .__main__.:",
+]
+
+# ─── mypy ────────────────────────────────────────────────────────────────────
+[tool.mypy]
+python_version = "3.10"
+warn_unused_ignores = true
+warn_redundant_casts = true
+no_implicit_optional = true
+# Start lenient — strict-mode is for Phase-2 type adoption.
+disallow_untyped_defs = false
+check_untyped_defs = false
+# 3rd-party libs without stubs
+[[tool.mypy.overrides]]
+module = ["fyers_apiv3.*", "plotly.*", "numba.*", "streamlit.*"]
+ignore_missing_imports = true
